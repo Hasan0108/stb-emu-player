@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -57,6 +58,9 @@ class MainActivity : ComponentActivity() {
             var playingTitle by remember { mutableStateOf("") }
             var fullScreen by remember { mutableStateOf(false) }
             var videoScaleMode by remember { mutableIntStateOf(1) }
+            var selectedList by remember { mutableStateOf("Всички") }
+            var favoriteIds by remember { mutableStateOf(prefs.getStringSet("favorite_ids", emptySet())?.toSet() ?: emptySet()) }
+            var recentIds by remember { mutableStateOf(prefs.getString("recent_ids", "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()) }
 
             BackHandler(enabled = fullScreen) { fullScreen = false }
 
@@ -99,9 +103,9 @@ class MainActivity : ComponentActivity() {
                         Text("EMU PLAYER", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(20.dp))
                         SideNavItem("⌂", "Начало", page == "home") { page = "home" }
-                        SideNavItem("▤", "Телевизия", page == "channels") { page = "channels" }
+                        SideNavItem("▤", "Телевизия", page == "channels") { page = "channels"; selectedList = "Всички" }
                         SideNavItem("◷", "ТВ програма", page == "epg") { page = "epg" }
-                        SideNavItem("★", "Любими", page == "favorites") { page = "favorites" }
+                        SideNavItem("★", "Любими", page == "favorites") { page = "channels"; selectedList = "Любими" }
                         Spacer(Modifier.weight(1f))
                         SideNavItem("⚙", "Настройки", page == "settings") { page = "settings" }
                         Divider(color = PanelLight)
@@ -253,8 +257,28 @@ class MainActivity : ComponentActivity() {
                                         if (countryGroups.isNotBlank()) {
                                             Text(countryGroups, color = Muted, fontSize = 9.sp, maxLines = 2)
                                         }
+                                        val smartLists = listOf("Всички", "Любими", "Последно гледани", "Български", "Спорт", "Филми", "Детски", "Новини", "Музика")
+                                        val countryLists = channelItems.map { it.country }.filter { it.isNotBlank() && it != "Други" }.distinct().sorted()
+                                        val categoryLists = channelItems.map { it.categoryName }.filter { it.isNotBlank() }.distinct().sorted()
+                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            (smartLists + countryLists + categoryLists).distinct().forEach { listName ->
+                                                FilterChip(selected = selectedList == listName, onClick = { selectedList = listName },
+                                                    label = { Text(listName, fontSize = 9.sp) }, modifier = Modifier.height(32.dp))
+                                            }
+                                        }
                                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                                            val visible = channelItems.filter {
+                                            val baseList = when (selectedList) {
+                                                "Любими" -> channelItems.filter { favoriteIds.contains(it.id) }
+                                                "Последно гледани" -> recentIds.mapNotNull { id -> channelItems.firstOrNull { it.id == id } }
+                                                "Български" -> channelItems.filter { it.country == "България" }
+                                                "Спорт" -> channelItems.filter { Regex("sport|спорт|football|soccer|tennis|баскетбол|футбол", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
+                                                "Филми" -> channelItems.filter { Regex("movie|film|cinema|филм|кино", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
+                                                "Детски" -> channelItems.filter { Regex("kids|children|cartoon|детск|анимац", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
+                                                "Новини" -> channelItems.filter { Regex("news|новини|новинар", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
+                                                "Музика" -> channelItems.filter { Regex("music|музик", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
+                                                else -> channelItems.filter { selectedList == "Всички" || it.country == selectedList || it.categoryName == selectedList }
+                                            }
+                                            val visible = baseList.filter {
                                                 it.name.contains(channelSearch, true) ||
                                                     it.categoryName.contains(channelSearch, true) ||
                                                     it.country.contains(channelSearch, true)
@@ -282,6 +306,8 @@ class MainActivity : ComponentActivity() {
                                                                     else {
                                                                         playingTitle = channel.name
                                                                         playingUrl = stream
+                                                                        recentIds = (listOf(channel.id) + recentIds.filterNot { it == channel.id }).take(100)
+                                                                        prefs.edit().putString("recent_ids", recentIds.joinToString("|")).apply()
                                                                         fullScreen = true
                                                                         status = "Възпроизвеждане: ${channel.name}"
                                                                     }
@@ -298,6 +324,14 @@ class MainActivity : ComponentActivity() {
                                                             Text(channel.name, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                                             Text(listOf(channel.categoryName, channel.country).filter { it.isNotBlank() }.distinct().joinToString(" • "), color = Muted, fontSize = 9.sp, maxLines = 1)
                                                         }
+                                                        Text(if (favoriteIds.contains(channel.id)) "★" else "☆",
+                                                            color = if (favoriteIds.contains(channel.id)) Cyan else Muted, fontSize = 16.sp,
+                                                            modifier = Modifier.clickable {
+                                                                val updated = favoriteIds.toMutableSet()
+                                                                if (!updated.add(channel.id)) updated.remove(channel.id)
+                                                                favoriteIds = updated
+                                                                prefs.edit().putStringSet("favorite_ids", updated).apply()
+                                                            }.padding(horizontal = 5.dp))
                                                         Text("▶", color = Cyan, fontSize = 10.sp)
                                                     }
                                                 }
