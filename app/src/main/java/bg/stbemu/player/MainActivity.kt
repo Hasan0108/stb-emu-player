@@ -1,0 +1,161 @@
+package bg.stbemu.player
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import android.content.Context
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
+
+private val Navy = Color(0xFF101A2B)
+private val Panel = Color(0xFF1B2A40)
+private val Cyan = Color(0xFF16B9D4)
+private val Muted = Color(0xFF9EADC0)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("stb_profiles", Context.MODE_PRIVATE)
+        setContent {
+            var portal by remember { mutableStateOf(prefs.getString("portal", "") ?: "") }
+            var mac by remember { mutableStateOf(prefs.getString("mac", "00:1A:79:00:00:00") ?: "") }
+            var model by remember { mutableStateOf(prefs.getString("model", "MAG 254") ?: "MAG 254") }
+            var status by remember { mutableStateOf("Готов за настройка") }
+            var busy by remember { mutableStateOf(false) }
+            var page by remember { mutableStateOf("home") }
+            var profiles by remember { mutableStateOf(listOf("Основен портал")) }
+            MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Navy, surface = Panel)) {
+                Column(Modifier.fillMaxSize().background(Navy).padding(22.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text("STB EMU", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                            Text("PORTAL IPTV PLAYER  •  $model", color = Muted, fontSize = 11.sp)
+                        }
+                        Text("●", color = Cyan, fontSize = 20.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("БЪЛГАРСКИ", color = Muted, fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NavTile("НАЧАЛО", page == "home") { page = "home" }
+                        NavTile("ПРОФИЛИ", page == "profiles") { page = "profiles" }
+                        NavTile("НАСТРОЙКИ", page == "settings") { page = "settings" }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    when (page) {
+                        "profiles" -> {
+                            Text("ПРОФИЛИ НА ПОРТАЛИ", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(12.dp))
+                            profiles.forEach { name ->
+                                Surface(color = Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { page = "home" }) {
+                                    Text("▣   $name", color = Color.White, modifier = Modifier.padding(16.dp))
+                                }
+                            }
+                            Button(onClick = { profiles = profiles + "Портал ${profiles.size + 1}" }) { Text("＋ Добави профил") }
+                        }
+                        "settings" -> {
+                            Text("НАСТРОЙКИ НА УСТРОЙСТВОТО", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(14.dp))
+                            Text("Модел на приемника", color = Muted)
+                            listOf("MAG 250", "MAG 254", "MAG 322").forEach { m ->
+                                Row(Modifier.fillMaxWidth().clickable { model = m }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(if (model == m) "◉" else "○", color = Cyan)
+                                    Spacer(Modifier.width(10.dp)); Text(m, color = Color.White)
+                                }
+                            }
+                        }
+                        else -> {
+                            Text("НАСТРОЙКА НА ПОРТАЛ", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Въведи данните от IPTV доставчика.", color = Muted, fontSize = 13.sp)
+                            Spacer(Modifier.height(14.dp))
+                            Text("PORTAL URL", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            InputBox(portal, { portal = it }, "http://portal.example.com/c/")
+                            Spacer(Modifier.height(12.dp))
+                            Text("MAC ADDRESS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            InputBox(mac, { mac = it.uppercase() }, "00:1A:79:XX:XX:XX")
+                            Spacer(Modifier.height(16.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(onClick = {
+                                    prefs.edit().putString("portal", portal.trim()).putString("mac", mac.trim()).putString("model", model).apply()
+                                    status = "Профилът е запазен локално"
+                                }, colors = ButtonDefaults.buttonColors(containerColor = Panel)) { Text("ЗАПАЗИ") }
+                                Button(enabled = !busy && portal.startsWith("http"), onClick = {
+                                    busy = true; status = "Проверка на портала…"
+                                    thread {
+                                        val result = try {
+                                            val conn = (URL(portal.trim()).openConnection() as HttpURLConnection).apply {
+                                                requestMethod = "GET"; connectTimeout = 8000; readTimeout = 8000
+                                                setRequestProperty("User-Agent", "Mozilla/5.0 (QtEmbedded; MAG200)")
+                                                setRequestProperty("X-User-Agent", "Model: $model; Link: Ethernet")
+                                            }
+                                            val code = conn.responseCode
+                                            conn.disconnect()
+                                            "Порталът отговори: HTTP $code. Това не потвърждава MAG авторизация."
+                                        } catch (e: Exception) { "Неуспешна връзка: ${e.localizedMessage ?: "провери адреса"}" }
+                                        runOnUiThread { status = result; busy = false }
+                                    }
+                                }) { Text(if (busy) "ИЗЧАКАЙ…" else "ПРОВЕРИ ПОРТАЛА") }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Surface(color = Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Text(status, color = Color.White, modifier = Modifier.padding(14.dp), fontSize = 13.sp)
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Text("КАТЕГОРИИ", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("След свързване ще се зареждат категориите и държавите, които порталът предоставя.", color = Muted, fontSize = 12.sp)
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                InfoCard("TV", "Телевизия")
+                                InfoCard("EPG", "Програма")
+                                InfoCard("★", "Любими")
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Text("Първа версия: настройка на портал и MAC. Stalker API, списъците с канали, автоматичното групиране и EPG се добавят в следващия етап.", color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("STB EMU PLAYER  •  ANDROID TV READY  •  v0.1.0", color = Muted, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavTile(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(color = if (selected) Cyan else Panel, shape = RoundedCornerShape(8.dp), modifier = Modifier.clickable(onClick = onClick)) {
+        Text(label, color = if (selected) Navy else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+    }
+}
+@Composable
+private fun InputBox(value: String, onChange: (String) -> Unit, hint: String) {
+    Surface(color = Panel, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.padding(14.dp)) {
+            if (value.isEmpty()) Text(hint, color = Muted, fontSize = 14.sp)
+            BasicTextField(value, onChange, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+@Composable
+private fun InfoCard(icon: String, label: String) {
+    Surface(color = Panel, shape = RoundedCornerShape(8.dp), modifier = Modifier.width(110.dp)) {
+        Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(icon, color = Cyan, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Color.White, fontSize = 11.sp)
+        }
+    }
+}
