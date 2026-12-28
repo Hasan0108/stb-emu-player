@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,8 +54,24 @@ class MainActivity : ComponentActivity() {
             var channelSearch by remember { mutableStateOf("") }
             var playingUrl by remember { mutableStateOf("") }
             var playingTitle by remember { mutableStateOf("") }
+            var fullScreen by remember { mutableStateOf(false) }
+
+            BackHandler(enabled = fullScreen) { fullScreen = false }
 
             MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Navy, surface = Panel)) {
+                if (fullScreen && playingUrl.isNotBlank()) {
+                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        VideoPlayer(playingUrl)
+                        Surface(
+                            color = Color(0x99000000),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(18.dp).clickable { fullScreen = false }.focusable()
+                        ) {
+                            Text("✕  ИЗХОД", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
+                        }
+                        Text(playingTitle, color = White, fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
+                    }
+                } else {
                 Row(Modifier.fillMaxSize().background(Navy)) {
                     Column(
                         Modifier.width(205.dp).fillMaxHeight().background(Sidebar).padding(horizontal = 14.dp, vertical = 18.dp),
@@ -247,6 +264,7 @@ class MainActivity : ComponentActivity() {
                                                                     else {
                                                                         playingTitle = channel.name
                                                                         playingUrl = stream
+                                                                        fullScreen = true
                                                                         status = "Възпроизвеждане: ${channel.name}"
                                                                     }
                                                                     busy = false
@@ -272,6 +290,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
                 }
             }
         }
