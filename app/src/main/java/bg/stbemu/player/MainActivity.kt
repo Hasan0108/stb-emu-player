@@ -197,27 +197,25 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(8.dp))
                                 Text("ПОРТАЛ И УСТРОЙСТВО", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(12.dp))
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Portal URL", color = Muted, fontSize = 11.sp)
-                                        InputBox(portal, { portal = it }, "http://portal.example.com/c/")
-                                        Spacer(Modifier.height(12.dp))
-                                        Text("MAC адрес", color = Muted, fontSize = 11.sp)
-                                        InputBox(mac, { mac = it.uppercase() }, "00:1A:79:XX:XX:XX")
-                                    }
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Модел на приемника", color = Muted, fontSize = 11.sp)
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text("Portal URL", color = Muted, fontSize = 11.sp)
+                                    InputBox(portal, { portal = it }, "http://portal.example.com/c/")
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("MAC адрес", color = Muted, fontSize = 11.sp)
+                                    InputBox(mac, { mac = it }, "00:1A:79:XX:XX:XX")
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("Модел на приемника", color = Muted, fontSize = 11.sp)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         listOf("MAG 250", "MAG 254", "MAG 322").forEach { m ->
                                             Surface(
                                                 color = if (model == m) PanelLight else Panel,
                                                 shape = RoundedCornerShape(8.dp),
                                                 border = if (model == m) BorderStroke(1.dp, Cyan) else null,
-                                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { model = m }.focusable()
+                                                modifier = Modifier.weight(1f).padding(vertical = 3.dp).clickable { model = m }.focusable()
                                             ) {
                                                 Text(if (model == m) "●  $m" else "○  $m", color = White, modifier = Modifier.padding(12.dp))
                                             }
                                         }
-                                        Spacer(Modifier.height(10.dp))
                                     }
                                 }
                                 Spacer(Modifier.height(12.dp))
@@ -531,7 +529,7 @@ private fun InputBox(value: String, onChange: (String) -> Unit, hint: String) {
         placeholder = { Text(hint, color = Muted, fontSize = 12.sp) },
         textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 14.sp),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-            capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
+            capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None,
             keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii,
             imeAction = androidx.compose.ui.text.input.ImeAction.Done
         ),
