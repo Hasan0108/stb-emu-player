@@ -144,14 +144,14 @@ class MainActivity : ComponentActivity() {
                                                 categories = data.categories.size
                                                 "Успешна Stalker сесия."
                                             } catch (e: Exception) {
-                                                "Грешка: \${e.localizedMessage ?: "провери URL и MAC адреса"}"
+                                                "Грешка: ${e.localizedMessage ?: "провери URL и MAC адреса"}"
                                             }
                                             runOnUiThread {
                                                 channelItems = fetched
                                                 loadedChannels = fetched.size
                                                 loadedCategories = categories
                                                 countryGroups = fetched.groupingBy { it.country }.eachCount().entries
-                                                    .sortedByDescending { it.value }.joinToString("  •  ") { "\${it.key}: \${it.value}" }
+                                                    .sortedByDescending { it.value }.joinToString("  •  ") { "${it.key}: ${it.value}" }
                                                 status = "$result Канали: $loadedChannels; категории: $loadedCategories."
                                                 busy = false
                                                 if (fetched.isNotEmpty()) page = "channels"
@@ -235,19 +235,19 @@ class MainActivity : ComponentActivity() {
                                                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable {
                                                         if (!busy) {
                                                             busy = true
-                                                            status = "Подготвя се потокът: \${channel.name}"
+                                                            status = "Подготвя се потокът: ${channel.name}"
                                                             thread {
                                                                 val stream = try {
                                                                     StalkerClient(portal, mac, model.replace(" ", "")).createStreamUrl(channel)
                                                                 } catch (e: Exception) {
-                                                                    "ERROR:\${e.localizedMessage ?: "Неуспешно създаване на поток"}"
+                                                                    "ERROR:${e.localizedMessage ?: "Неуспешно създаване на поток"}"
                                                                 }
                                                                 runOnUiThread {
                                                                     if (stream.startsWith("ERROR:")) status = stream.removePrefix("ERROR:")
                                                                     else {
                                                                         playingTitle = channel.name
                                                                         playingUrl = stream
-                                                                        status = "Възпроизвеждане: \${channel.name}"
+                                                                        status = "Възпроизвеждане: ${channel.name}"
                                                                     }
                                                                     busy = false
                                                                 }
