@@ -333,8 +333,9 @@ private fun VideoPlayer(url: String) {
     DisposableEffect(player) {
         onDispose { player.release() }
     }
+    val activePlayer = player
     AndroidView(
-        factory = { ctx -> PlayerView(ctx).apply { player = this@apply.player; useController = true } },
+        factory = { ctx -> PlayerView(ctx).apply { this.player = activePlayer; useController = true } },
         update = { it.player = player },
         modifier = Modifier.fillMaxSize()
     )
