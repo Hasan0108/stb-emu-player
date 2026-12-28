@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
                         Text("STALKER PORTAL", color = Muted, fontSize = 9.sp)
                     }
 
-                    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(
