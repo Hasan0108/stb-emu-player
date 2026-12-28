@@ -38,6 +38,9 @@ class MainActivity : ComponentActivity() {
             var busy by remember { mutableStateOf(false) }
             var page by remember { mutableStateOf("home") }
             var profiles by remember { mutableStateOf(listOf("Основен портал")) }
+            var loadedChannels by remember { mutableIntStateOf(0) }
+            var loadedCategories by remember { mutableIntStateOf(0) }
+            var countryGroups by remember { mutableStateOf("") }
             MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Navy, surface = Panel)) {
                 Column(Modifier.fillMaxSize().background(Navy).padding(22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -96,23 +99,37 @@ class MainActivity : ComponentActivity() {
                                 Button(enabled = !busy && portal.startsWith("http"), onClick = {
                                     busy = true; status = "Проверка на портала…"
                                     thread {
+                                        var newCount = 0
+                                        var newCategories = 0
+                                        var newCountries = ""
                                         val result = try {
-                                            val conn = (URL(portal.trim()).openConnection() as HttpURLConnection).apply {
-                                                requestMethod = "GET"; connectTimeout = 8000; readTimeout = 8000
-                                                setRequestProperty("User-Agent", "Mozilla/5.0 (QtEmbedded; MAG200)")
-                                                setRequestProperty("X-User-Agent", "Model: $model; Link: Ethernet")
-                                            }
-                                            val code = conn.responseCode
-                                            conn.disconnect()
-                                            "Порталът отговори: HTTP $code. Това не потвърждава MAG авторизация."
-                                        } catch (e: Exception) { "Неуспешна връзка: ${e.localizedMessage ?: "провери адреса"}" }
-                                        runOnUiThread { status = result; busy = false }
+                                            val data = StalkerClient(portal, mac, model.replace(" ", "")).loadChannels()
+                                            newCount = data.channels.size
+                                            newCategories = data.categories.size
+                                            newCountries = data.channels.groupingBy { it.country }.eachCount()
+                                                .entries.sortedByDescending { it.value }
+                                                .joinToString("  •  ") { "${it.key}: ${it.value}" }
+                                            "Успешна Stalker сесия. Заредени канали: $newCount; категории: $newCategories."
+                                        } catch (e: Exception) {
+                                            "Неуспешно зареждане: ${e.localizedMessage ?: "провери Portal URL и MAC адреса"}"
+                                        }
+                                        runOnUiThread {
+                                            status = result
+                                            loadedChannels = newCount
+                                            loadedCategories = newCategories
+                                            countryGroups = newCountries
+                                            busy = false
+                                        }
                                     }
                                 }) { Text(if (busy) "ИЗЧАКАЙ…" else "ПРОВЕРИ ПОРТАЛА") }
                             }
                             Spacer(Modifier.height(14.dp))
                             Surface(color = Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                                 Text(status, color = Color.White, modifier = Modifier.padding(14.dp), fontSize = 13.sp)
+                            }
+                            if (loadedChannels > 0) {
+                                Text("КАНАЛИ: $loadedChannels    •    КАТЕГОРИИ: $loadedCategories", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                if (countryGroups.isNotBlank()) Text(countryGroups, color = Muted, fontSize = 11.sp)
                             }
                             Spacer(Modifier.height(16.dp))
                             Text("КАТЕГОРИИ", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -124,7 +141,7 @@ class MainActivity : ComponentActivity() {
                                 InfoCard("★", "Любими")
                             }
                             Spacer(Modifier.height(12.dp))
-                            Text("Първа версия: настройка на портал и MAC. Stalker API, списъците с канали, автоматичното групиране и EPG се добавят в следващия етап.", color = Muted, fontSize = 11.sp)
+                            Text("Stalker връзка и зареждане на канали са добавени. EPG и пълният TV списък с навигация са следващият етап.", color = Muted, fontSize = 11.sp)
                         }
                     }
                     Spacer(Modifier.weight(1f))
