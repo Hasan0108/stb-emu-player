@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
                                 Button(onClick = {
                                     prefs.edit().putString("portal", portal.trim()).putString("mac", mac.trim()).putString("model", model).apply()
                                     status = "Профилът е запазен локално"
-                                }, colors = ButtonDefaults.buttonColors(containerColor = Panel)) { Text("ЗАПАЗИ") }
+                                }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White)) { Text("ЗАПАЗИ", color = Color.White, fontWeight = FontWeight.Bold) }
                                 Button(enabled = !busy && portal.startsWith("http"), onClick = {
                                     busy = true; status = "Проверка на портала…"
                                     thread {
@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
                                             busy = false
                                         }
                                     }
-                                }) { Text(if (busy) "ИЗЧАКАЙ…" else "ПРОВЕРИ ПОРТАЛА") }
+                                }, colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Navy, disabledContainerColor = Panel, disabledContentColor = Muted)) { Text(if (busy) "ИЗЧАКАЙ…" else "ПРОВЕРИ ПОРТАЛА", color = Navy, fontWeight = FontWeight.Bold) }
                             }
                             Spacer(Modifier.height(14.dp))
                             Surface(color = Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
