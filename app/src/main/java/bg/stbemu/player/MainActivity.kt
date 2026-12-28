@@ -198,11 +198,11 @@ class MainActivity : ComponentActivity() {
                                 Text("ПОРТАЛ И УСТРОЙСТВО", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(12.dp))
                                 Column(Modifier.fillMaxWidth()) {
-                                    Text("Portal URL", color = Muted, fontSize = 11.sp)
-                                    InputBox(portal, { portal = it }, "http://portal.example.com/c/")
-                                    Spacer(Modifier.height(12.dp))
                                     Text("MAC адрес", color = Muted, fontSize = 11.sp)
                                     InputBox(mac, { mac = it }, "00:1A:79:XX:XX:XX")
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("Portal URL", color = Muted, fontSize = 11.sp)
+                                    InputBox(portal, { portal = it }, "http://portal.example.com/c/")
                                     Spacer(Modifier.height(12.dp))
                                     Text("Модел на приемника", color = Muted, fontSize = 11.sp)
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
