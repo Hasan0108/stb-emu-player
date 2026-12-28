@@ -91,37 +91,54 @@ class MainActivity : ComponentActivity() {
                             Text("MAC ADDRESS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             InputBox(mac, { mac = it.uppercase() }, "00:1A:79:XX:XX:XX")
                             Spacer(Modifier.height(16.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = {
-                                    prefs.edit().putString("portal", portal.trim()).putString("mac", mac.trim()).putString("model", model).apply()
-                                    status = "Профилът е запазен локално"
-                                }, colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White)) { Text("ЗАПАЗИ", color = Color.White, fontWeight = FontWeight.Bold) }
-                                Button(enabled = !busy && portal.startsWith("http"), onClick = {
-                                    busy = true; status = "Проверка на портала…"
-                                    thread {
-                                        var newCount = 0
-                                        var newCategories = 0
-                                        var newCountries = ""
-                                        val result = try {
-                                            val data = StalkerClient(portal, mac, model.replace(" ", "")).loadChannels()
-                                            newCount = data.channels.size
-                                            newCategories = data.categories.size
-                                            newCountries = data.channels.groupingBy { it.country }.eachCount()
-                                                .entries.sortedByDescending { it.value }
-                                                .joinToString("  •  ") { "${it.key}: ${it.value}" }
-                                            "Успешна Stalker сесия. Заредени канали: $newCount; категории: $newCategories."
-                                        } catch (e: Exception) {
-                                            "Неуспешно зареждане: ${e.localizedMessage ?: "провери Portal URL и MAC адреса"}"
-                                        }
-                                        runOnUiThread {
-                                            status = result
-                                            loadedChannels = newCount
-                                            loadedCategories = newCategories
-                                            countryGroups = newCountries
-                                            busy = false
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    color = Panel,
+                                    shape = RoundedCornerShape(24.dp),
+                                    modifier = Modifier.height(48.dp).clickable {
+                                        prefs.edit().putString("portal", portal.trim()).putString("mac", mac.trim()).putString("model", model).apply()
+                                        status = "Профилът е запазен локално"
+                                    }
+                                ) {
+                                    Box(Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+                                        Text("ЗАПАЗИ", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Surface(
+                                    color = Cyan,
+                                    shape = RoundedCornerShape(24.dp),
+                                    modifier = Modifier.height(48.dp).clickable(enabled = !busy && portal.startsWith("http")) {
+                                        busy = true
+                                        status = "Проверка на портала…"
+                                        thread {
+                                            var newCount = 0
+                                            var newCategories = 0
+                                            var newCountries = ""
+                                            val result = try {
+                                                val data = StalkerClient(portal, mac, model.replace(" ", "")).loadChannels()
+                                                newCount = data.channels.size
+                                                newCategories = data.categories.size
+                                                newCountries = data.channels.groupingBy { it.country }.eachCount()
+                                                    .entries.sortedByDescending { it.value }
+                                                    .joinToString("  •  ") { "${it.key}: ${it.value}" }
+                                                "Успешна Stalker сесия. Заредени канали: $newCount; категории: $newCategories."
+                                            } catch (e: Exception) {
+                                                "Неуспешно зареждане: ${e.localizedMessage ?: "провери Portal URL и MAC адреса"}"
+                                            }
+                                            runOnUiThread {
+                                                status = result
+                                                loadedChannels = newCount
+                                                loadedCategories = newCategories
+                                                countryGroups = newCountries
+                                                busy = false
+                                            }
                                         }
                                     }
-                                }, colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Navy, disabledContainerColor = Panel, disabledContentColor = Muted)) { Text(if (busy) "ИЗЧАКАЙ…" else "ПРОВЕРИ ПОРТАЛА", color = Navy, fontWeight = FontWeight.Bold) }
+                                ) {
+                                    Box(Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+                                        Text(if (busy) "ИЗЧАКАЙ…" else "ПРОВЕРИ ПОРТАЛА", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
                             Spacer(Modifier.height(14.dp))
                             Surface(color = Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
