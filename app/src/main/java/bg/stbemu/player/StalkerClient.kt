@@ -28,6 +28,13 @@ data class StalkerResult(
     val categories: List<StalkerCategory>
 )
 
+data class StalkerProgram(
+    val title: String,
+    val start: String,
+    val end: String,
+    val description: String
+)
+
 class StalkerClient(
     portalUrl: String,
     private val macAddress: String,
@@ -71,6 +78,20 @@ class StalkerClient(
         return StalkerResult(token, channels, categories)
     }
 
+    /** Load EPG entries for one channel from Stalker Middleware. */
+    fun loadEpg(channelId: String): List<StalkerProgram> {
+        require(token.isNotBlank()) { "Първо трябва да се зареди Stalker сесия" }
+        val response = request(mapOf("type" to "itv", "action" to "get_epg_info", "ch_id" to channelId, "JsHttpRequest" to "1-xml"))
+        val data = response.optJSONObject("js")?.optJSONArray("data") ?: response.optJSONArray("data") ?: JSONArray()
+        return buildList {
+            for (i in 0 until data.length()) {
+                val item = data.optJSONObject(i) ?: continue
+                val title = item.optString("name").ifBlank { item.optString("title") }
+                if (title.isBlank()) continue
+                add(StalkerProgram(title, item.optString("time").ifBlank { item.optString("start") }, item.optString("time_to").ifBlank { item.optString("end") }, item.optString("descr").ifBlank { item.optString("description") }))
+            }
+        }
+    }
     /** Resolve a channel's middleware command into a playable stream URL. */
     fun createStreamUrl(channel: StalkerChannel): String {
         if (channel.cmd.isBlank()) throw IllegalStateException("Липсва команда за този канал")
