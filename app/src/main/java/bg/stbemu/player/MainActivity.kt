@@ -523,18 +523,28 @@ private fun StatPanel(label: String, value: String, modifier: Modifier = Modifie
 
 @Composable
 private fun InputBox(value: String, onChange: (String) -> Unit, hint: String) {
-    Surface(color = Panel, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.padding(12.dp)) {
-            if (value.isEmpty()) Text(hint, color = Muted, fontSize = 12.sp)
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 12.sp),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        placeholder = { Text(hint, color = Muted, fontSize = 12.sp) },
+        textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 14.sp),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii,
+            imeAction = androidx.compose.ui.text.input.ImeAction.Done
+        ),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = White,
+            unfocusedTextColor = White,
+            focusedBorderColor = Accent,
+            unfocusedBorderColor = Muted,
+            cursorColor = Accent,
+            focusedContainerColor = Panel,
+            unfocusedContainerColor = Panel
+        )
+    )
 }
 
 @Composable
