@@ -71,6 +71,36 @@ class StalkerClient(
         return StalkerResult(token, channels, categories)
     }
 
+    /** Resolve a channel's middleware command into a playable stream URL. */
+    fun createStreamUrl(channel: StalkerChannel): String {
+        if (channel.cmd.isBlank()) throw IllegalStateException("Липсва команда за този канал")
+        val handshake = request(
+            mapOf("type" to "stb", "action" to "handshake", "token" to "", "JsHttpRequest" to "1-xml")
+        )
+        val handshakeJs = handshake.optJSONObject("js") ?: handshake
+        token = handshakeJs.optString("token")
+        if (token.isBlank()) throw IllegalStateException("Порталът не върна Stalker token за възпроизвеждане")
+        val response = request(
+            mapOf(
+                "type" to "itv",
+                "action" to "create_link",
+                "cmd" to channel.cmd,
+                "series" to "",
+                "forced_storage" to "",
+                "disable_ad" to "0",
+                "download" to "0",
+                "JsHttpRequest" to "1-xml"
+            )
+        )
+        val js = response.optJSONObject("js") ?: response
+        val command = js.optString("cmd").ifBlank { js.optString("url") }.trim()
+        val playable = command.removePrefix("ffmpeg ").trim().trim('"', '\'')
+        if (!playable.startsWith("http://") && !playable.startsWith("https://")) {
+            throw IllegalStateException("Порталът не върна валиден адрес за потока")
+        }
+        return playable
+    }
+
     private fun request(params: Map<String, String>): JSONObject {
         val query = params.entries.joinToString("&") { (key, value) ->
             "${enc(key)}=${enc(value)}"
