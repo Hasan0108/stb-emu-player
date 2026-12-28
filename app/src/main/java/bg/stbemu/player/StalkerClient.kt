@@ -55,7 +55,7 @@ class StalkerClient(
         val profile = request(
             mapOf("type" to "stb", "action" to "get_profile", "hd" to "1", "ver" to "ImageDescription: 0.2.18-r23",
                 "num_banks" to "2", "sn" to "", "stb_type" to deviceModel, "client_type" to "STB",
-                "image_version" to "218", "video_out" to "hdmi", " JsHttpRequest" to "1-xml")
+                "image_version" to "218", "video_out" to "hdmi", "JsHttpRequest" to "1-xml")
         )
         // A profile response also refreshes the session cookie on some Middleware versions.
         profile.length()
