@@ -29,6 +29,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.AspectRatioFrameLayout
 import kotlin.concurrent.thread
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
 
 private val Navy = Color(0xFF071321)
 private val Sidebar = Color(0xFF0B1C2E)
@@ -64,6 +67,27 @@ class MainActivity : ComponentActivity() {
             var playingChannelId by remember { mutableStateOf("") }
             var epgItems by remember { mutableStateOf(emptyList<StalkerProgram>()) }
             var epgBusy by remember { mutableStateOf(false) }
+            val initialProfiles = remember { readPortalProfiles(prefs) }
+            var portalProfiles by remember { mutableStateOf(initialProfiles) }
+            var activeProfileId by remember { mutableStateOf(initialProfiles.firstOrNull()?.id ?: "") }
+            var profileName by remember { mutableStateOf(initialProfiles.firstOrNull()?.name ?: "Основен") }
+
+            fun saveCurrentProfile() {
+                val current = PortalProfile(activeProfileId.ifBlank { UUID.randomUUID().toString() }, profileName.ifBlank { "Портал " + (portalProfiles.size + 1) }, portal.trim(), mac.trim(), model)
+                activeProfileId = current.id
+                portalProfiles = (portalProfiles.filterNot { it.id == current.id } + current)
+                writePortalProfiles(prefs, portalProfiles)
+                prefs.edit().putString("portal", portal.trim()).putString("mac", mac.trim()).putString("model", model).apply()
+            }
+
+            fun selectProfile(profile: PortalProfile) {
+                activeProfileId = profile.id
+                profileName = profile.name
+                portal = profile.portal
+                mac = profile.mac
+                model = profile.model
+                status = "Избран портал: " + profile.name
+            }
 
             BackHandler(enabled = fullScreen) { fullScreen = false }
 
@@ -137,6 +161,31 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(14.dp))
                         when (page) {
                             "settings" -> {
+                                Text("МОИТЕ STALKER ПОРТАЛИ", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(7.dp))
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    portalProfiles.forEach { profile ->
+                                        FilterChip(selected = activeProfileId == profile.id, onClick = { selectProfile(profile) }, label = { Text(profile.name, fontSize = 10.sp) })
+                                    }
+                                }
+                                Text("Име на профила", color = Muted, fontSize = 11.sp)
+                                InputBox(profileName, { profileName = it }, "Напр. Основен портал")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = {
+                                        saveCurrentProfile()
+                                        val next = PortalProfile(UUID.randomUUID().toString(), "Портал " + (portalProfiles.size + 1), "", "00:1A:79:00:00:00", model)
+                                        portalProfiles = portalProfiles + next
+                                        writePortalProfiles(prefs, portalProfiles)
+                                        selectProfile(next)
+                                        status = "Попълни данните за новия Stalker портал."
+                                    }) { Text("＋ ДОБАВИ ПОРТАЛ") }
+                                    OutlinedButton(enabled = portalProfiles.size > 1, onClick = {
+                                        portalProfiles = portalProfiles.filterNot { it.id == activeProfileId }
+                                        writePortalProfiles(prefs, portalProfiles)
+                                        selectProfile(portalProfiles.first())
+                                    }) { Text("ИЗТРИЙ ИЗБРАНИЯ") }
+                                }
+                                Spacer(Modifier.height(8.dp))
                                 Text("ПОРТАЛ И УСТРОЙСТВО", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(12.dp))
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -162,8 +211,8 @@ class MainActivity : ComponentActivity() {
                                         Spacer(Modifier.height(10.dp))
                                         Button(
                                             onClick = {
-                                                prefs.edit().putString("portal", portal.trim()).putString("mac", mac.trim()).putString("model", model).apply()
-                                                status = "Настройките са запазени."
+                                                saveCurrentProfile()
+                                                status = "Профилът " + profileName + " е запазен."
                                             },
                                             colors = ButtonDefaults.buttonColors(containerColor = Cyan)
                                         ) { Text("ЗАПАЗИ НАСТРОЙКИТЕ", color = Navy) }
@@ -174,7 +223,7 @@ class MainActivity : ComponentActivity() {
                                 Button(
                                     enabled = !busy && portal.startsWith("http"),
                                     onClick = {
-                                        prefs.edit().putString("portal", portal.trim()).putString("mac", mac.trim()).putString("model", model).apply()
+                                        saveCurrentProfile()
                                         busy = true
                                         status = "Свързване с портала…"
                                         thread {
@@ -395,6 +444,53 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+private data class PortalProfile(
+    val id: String,
+    val name: String,
+    val portal: String,
+    val mac: String,
+    val model: String
+)
+
+private fun readPortalProfiles(prefs: android.content.SharedPreferences): List<PortalProfile> {
+    val raw = prefs.getString("stalker_profiles", null)
+    if (!raw.isNullOrBlank()) {
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                PortalProfile(
+                    item.optString("id", UUID.randomUUID().toString()),
+                    item.optString("name", "Портал " + (index + 1)),
+                    item.optString("portal", ""),
+                    item.optString("mac", "00:1A:79:00:00:00"),
+                    item.optString("model", "MAG 254")
+                )
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+    val legacyPortal = prefs.getString("portal", "") ?: ""
+    if (legacyPortal.isBlank()) return emptyList()
+    val first = PortalProfile(
+        UUID.randomUUID().toString(),
+        "Основен",
+        legacyPortal,
+        prefs.getString("mac", "00:1A:79:00:00:00") ?: "00:1A:79:00:00:00",
+        prefs.getString("model", "MAG 254") ?: "MAG 254"
+    )
+    writePortalProfiles(prefs, listOf(first))
+    return listOf(first)
+}
+
+private fun writePortalProfiles(prefs: android.content.SharedPreferences, profiles: List<PortalProfile>) {
+    val array = JSONArray()
+    profiles.forEach { profile ->
+        array.put(JSONObject().put("id", profile.id).put("name", profile.name)
+            .put("portal", profile.portal).put("mac", profile.mac).put("model", profile.model))
+    }
+    prefs.edit().putString("stalker_profiles", array.toString()).apply()
 }
 
 @Composable
