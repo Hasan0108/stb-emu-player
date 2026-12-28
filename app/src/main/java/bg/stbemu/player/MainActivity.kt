@@ -61,6 +61,9 @@ class MainActivity : ComponentActivity() {
             var selectedList by remember { mutableStateOf("Всички") }
             var favoriteIds by remember { mutableStateOf(prefs.getStringSet("favorite_ids", emptySet())?.toSet() ?: emptySet()) }
             var recentIds by remember { mutableStateOf(prefs.getString("recent_ids", "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()) }
+            var playingChannelId by remember { mutableStateOf("") }
+            var epgItems by remember { mutableStateOf(emptyList<StalkerProgram>()) }
+            var epgBusy by remember { mutableStateOf(false) }
 
             BackHandler(enabled = fullScreen) { fullScreen = false }
 
@@ -201,11 +204,35 @@ class MainActivity : ComponentActivity() {
                                 ) { Text(if (busy) "ИЗЧАКАЙ…" else "СВЪРЖИ И ЗАРЕДИ КАНАЛИТЕ", color = Navy) }
                             }
                             "epg" -> {
-                                Surface(color = Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("ТВ ПРОГРАМА", color = Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                        Spacer(Modifier.height(8.dp))
-                                        Text("EPG ще се показва тук, когато бъде заредена програмата от портала.", color = Muted)
+                                Column(Modifier.fillMaxSize()) {
+                                    Text(if (playingTitle.isBlank()) "Избери канал от телевизията, за да видиш програмата му." else "Програма: $playingTitle", color = Muted, fontSize = 12.sp)
+                                    Spacer(Modifier.height(10.dp))
+                                    Button(enabled = !epgBusy && portal.startsWith("http") && playingChannelId.isNotBlank(), onClick = {
+                                        epgBusy = true
+                                        epgItems = emptyList()
+                                        thread {
+                                            val result = try {
+                                                val client = StalkerClient(portal, mac, model.replace(" ", ""))
+                                                client.loadChannels()
+                                                client.loadEpg(playingChannelId)
+                                            } catch (e: Exception) { emptyList() }
+                                            runOnUiThread { epgItems = result; epgBusy = false }
+                                        }
+                                    }, colors = ButtonDefaults.buttonColors(containerColor = Cyan)) {
+                                        Text(if (epgBusy) "ЗАРЕЖДАНЕ…" else "ЗАРЕДИ ТВ ПРОГРАМАТА", color = Navy)
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                    if (epgItems.isEmpty() && !epgBusy) Text("Няма заредена програма. Натисни бутона, за да поискаш EPG от портала.", color = Muted, fontSize = 12.sp)
+                                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                                        epgItems.forEach { item ->
+                                            Surface(color = Panel, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                                Column(Modifier.padding(12.dp)) {
+                                                    Text(listOf(item.start, item.end).filter { it.isNotBlank() }.joinToString(" – "), color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                    Text(item.title, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                                    if (item.description.isNotBlank()) Text(item.description, color = Muted, fontSize = 11.sp)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -305,6 +332,7 @@ class MainActivity : ComponentActivity() {
                                                                     if (stream.startsWith("ERROR:")) status = stream.removePrefix("ERROR:")
                                                                     else {
                                                                         playingTitle = channel.name
+                                                                        playingChannelId = channel.id
                                                                         playingUrl = stream
                                                                         recentIds = (listOf(channel.id) + recentIds.filterNot { it == channel.id }).take(100)
                                                                         prefs.edit().putString("recent_ids", recentIds.joinToString("|")).apply()
