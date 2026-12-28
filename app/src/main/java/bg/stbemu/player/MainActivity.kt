@@ -121,8 +121,10 @@ class MainActivity : ComponentActivity() {
                                             var newCount = 0
                                             var newCategories = 0
                                             var newCountries = ""
+                                            var fetchedChannels = emptyList<StalkerChannel>()
                                             val result = try {
                                                 val data = StalkerClient(portal, mac, model.replace(" ", "")).loadChannels()
+                                                fetchedChannels = data.channels
                                                 newCount = data.channels.size
                                                 newCategories = data.categories.size
                                                 newCountries = data.channels.groupingBy { it.country }.eachCount()
@@ -137,6 +139,7 @@ class MainActivity : ComponentActivity() {
                                                 loadedChannels = newCount
                                                 loadedCategories = newCategories
                                                 countryGroups = newCountries
+                                                channelItems = fetchedChannels
                                                 busy = false
                                             }
                                         }
