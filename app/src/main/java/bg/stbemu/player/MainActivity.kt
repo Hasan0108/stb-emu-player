@@ -538,9 +538,9 @@ private fun InputBox(value: String, onChange: (String) -> Unit, hint: String) {
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = White,
             unfocusedTextColor = White,
-            focusedBorderColor = Accent,
+            focusedBorderColor = Cyan,
             unfocusedBorderColor = Muted,
-            cursorColor = Accent,
+            cursorColor = Cyan,
             focusedContainerColor = Panel,
             unfocusedContainerColor = Panel
         )
