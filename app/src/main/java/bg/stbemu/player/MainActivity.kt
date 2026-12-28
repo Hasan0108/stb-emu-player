@@ -1,15 +1,18 @@
 package bg.stbemu.player
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,15 +25,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import android.content.Context
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.concurrent.thread
 
-private val Navy = Color(0xFF101A2B)
-private val Panel = Color(0xFF1B2A40)
-private val Cyan = Color(0xFF16B9D4)
-private val Muted = Color(0xFF9EADC0)
+private val Navy = Color(0xFF071321)
+private val Sidebar = Color(0xFF0B1C2E)
+private val Panel = Color(0xFF142A40)
+private val PanelLight = Color(0xFF1B3853)
+private val Cyan = Color(0xFF19C5DE)
+private val Muted = Color(0xFF91A8BC)
+private val White = Color(0xFFF4F8FC)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,10 +43,9 @@ class MainActivity : ComponentActivity() {
             var portal by remember { mutableStateOf(prefs.getString("portal", "") ?: "") }
             var mac by remember { mutableStateOf(prefs.getString("mac", "00:1A:79:00:00:00") ?: "") }
             var model by remember { mutableStateOf(prefs.getString("model", "MAG 254") ?: "MAG 254") }
-            var status by remember { mutableStateOf("Готов за настройка") }
+            var status by remember { mutableStateOf("Готов за свързване") }
             var busy by remember { mutableStateOf(false) }
             var page by remember { mutableStateOf("home") }
-            var profiles by remember { mutableStateOf(listOf("Основен портал")) }
             var loadedChannels by remember { mutableIntStateOf(0) }
             var loadedCategories by remember { mutableIntStateOf(0) }
             var countryGroups by remember { mutableStateOf("") }
@@ -51,186 +53,225 @@ class MainActivity : ComponentActivity() {
             var channelSearch by remember { mutableStateOf("") }
             var playingUrl by remember { mutableStateOf("") }
             var playingTitle by remember { mutableStateOf("") }
+
             MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Navy, surface = Panel)) {
-                Column(Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(22.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1f)) {
-                            Text("STB EMU", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
-                            Text("PORTAL IPTV PLAYER  •  $model", color = Muted, fontSize = 11.sp)
-                        }
-                        Text("●", color = Cyan, fontSize = 20.sp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("БЪЛГАРСКИ", color = Muted, fontSize = 11.sp)
+                Row(Modifier.fillMaxSize().background(Navy)) {
+                    Column(
+                        Modifier.width(205.dp).fillMaxHeight().background(Sidebar).padding(horizontal = 14.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("STB", color = Cyan, fontSize = 29.sp, fontWeight = FontWeight.Black)
+                        Text("EMU PLAYER", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(20.dp))
+                        SideNavItem("⌂", "Начало", page == "home") { page = "home" }
+                        SideNavItem("▤", "Телевизия", page == "channels") { page = "channels" }
+                        SideNavItem("◷", "ТВ програма", page == "epg") { page = "epg" }
+                        SideNavItem("★", "Любими", page == "favorites") { page = "favorites" }
+                        Spacer(Modifier.weight(1f))
+                        SideNavItem("⚙", "Настройки", page == "settings") { page = "settings" }
+                        Divider(color = PanelLight)
+                        Text("MAG PROFILE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(model, color = White, fontSize = 12.sp)
+                        Text("STALKER PORTAL", color = Muted, fontSize = 9.sp)
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NavTile("НАЧАЛО", page == "home") { page = "home" }
-                        NavTile("ПРОФИЛИ", page == "profiles") { page = "profiles" }
-                        NavTile("НАСТРОЙКИ", page == "settings") { page = "settings" }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    when (page) {
-                        "profiles" -> {
-                            Text("ПРОФИЛИ НА ПОРТАЛИ", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(12.dp))
-                            profiles.forEach { name ->
-                                Surface(color = Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { page = "home" }) {
-                                    Text("▣   $name", color = Color.White, modifier = Modifier.padding(16.dp))
-                                }
+
+                    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    when (page) {
+                                        "channels" -> "ТЕЛЕВИЗИЯ"
+                                        "epg" -> "ТВ ПРОГРАМА"
+                                        "favorites" -> "ЛЮБИМИ КАНАЛИ"
+                                        "settings" -> "НАСТРОЙКИ"
+                                        else -> "LIVE TV"
+                                    },
+                                    color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold
+                                )
+                                Text("STB EMU PLAYER  •  $model", color = Muted, fontSize = 10.sp)
                             }
-                            Button(onClick = { profiles = profiles + "Портал ${profiles.size + 1}" }) { Text("＋ Добави профил") }
+                            Text(if (busy) "● СВЪРЗВАНЕ…" else "● ГОТОВ", color = if (busy) Cyan else Color(0xFF69D69A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
-                        "settings" -> {
-                            Text("НАСТРОЙКИ НА УСТРОЙСТВОТО", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(14.dp))
-                            Text("Модел на приемника", color = Muted)
-                            listOf("MAG 250", "MAG 254", "MAG 322").forEach { m ->
-                                Row(Modifier.fillMaxWidth().clickable { model = m }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (model == m) "◉" else "○", color = Cyan)
-                                    Spacer(Modifier.width(10.dp)); Text(m, color = Color.White)
+                        Spacer(Modifier.height(14.dp))
+                        when (page) {
+                            "settings" -> {
+                                Text("ПОРТАЛ И УСТРОЙСТВО", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(12.dp))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Portal URL", color = Muted, fontSize = 11.sp)
+                                        InputBox(portal, { portal = it }, "http://portal.example.com/c/")
+                                        Spacer(Modifier.height(12.dp))
+                                        Text("MAC адрес", color = Muted, fontSize = 11.sp)
+                                        InputBox(mac, { mac = it.uppercase() }, "00:1A:79:XX:XX:XX")
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Модел на приемника", color = Muted, fontSize = 11.sp)
+                                        listOf("MAG 250", "MAG 254", "MAG 322").forEach { m ->
+                                            Surface(
+                                                color = if (model == m) PanelLight else Panel,
+                                                shape = RoundedCornerShape(8.dp),
+                                                border = if (model == m) BorderStroke(1.dp, Cyan) else null,
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { model = m }.focusable()
+                                            ) {
+                                                Text(if (model == m) "●  $m" else "○  $m", color = White, modifier = Modifier.padding(12.dp))
+                                            }
+                                        }
+                                        Spacer(Modifier.height(10.dp))
+                                        Button(
+                                            onClick = {
+                                                prefs.edit().putString("portal", portal.trim()).putString("mac", mac.trim()).putString("model", model).apply()
+                                                status = "Настройките са запазени."
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = Cyan)
+                                        ) { Text("ЗАПАЗИ НАСТРОЙКИТЕ", color = Navy) }
+                                    }
                                 }
-                            }
-                        }
-                        else -> {
-                            Text("НАСТРОЙКА НА ПОРТАЛ", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Text("Въведи данните от IPTV доставчика.", color = Muted, fontSize = 13.sp)
-                            Spacer(Modifier.height(14.dp))
-                            Text("PORTAL URL", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            InputBox(portal, { portal = it }, "http://portal.example.com/c/")
-                            Spacer(Modifier.height(12.dp))
-                            Text("MAC ADDRESS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            InputBox(mac, { mac = it.uppercase() }, "00:1A:79:XX:XX:XX")
-                            Spacer(Modifier.height(16.dp))
-                            Surface(color = Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                Text(status, color = Color.White, modifier = Modifier.padding(14.dp), fontSize = 13.sp)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    color = Panel,
-                                    shape = RoundedCornerShape(24.dp),
-                                    modifier = Modifier.height(48.dp).clickable {
+                                Spacer(Modifier.height(12.dp))
+                                Text(status, color = Muted, fontSize = 12.sp)
+                                Button(
+                                    enabled = !busy && portal.startsWith("http"),
+                                    onClick = {
                                         prefs.edit().putString("portal", portal.trim()).putString("mac", mac.trim()).putString("model", model).apply()
-                                        status = "Профилът е запазен локално"
-                                    }
-                                ) {
-                                    Box(Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                                        Text("ЗАПАЗИ", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Surface(
-                                    color = Cyan,
-                                    shape = RoundedCornerShape(24.dp),
-                                    modifier = Modifier.height(48.dp).clickable(enabled = !busy && portal.startsWith("http")) {
                                         busy = true
-                                        status = "Проверка на портала…"
+                                        status = "Свързване с портала…"
                                         thread {
-                                            var newCount = 0
-                                            var newCategories = 0
-                                            var newCountries = ""
-                                            var fetchedChannels = emptyList<StalkerChannel>()
+                                            var fetched = emptyList<StalkerChannel>()
+                                            var categories = 0
                                             val result = try {
                                                 val data = StalkerClient(portal, mac, model.replace(" ", "")).loadChannels()
-                                                fetchedChannels = data.channels
-                                                newCount = data.channels.size
-                                                newCategories = data.categories.size
-                                                newCountries = data.channels.groupingBy { it.country }.eachCount()
-                                                    .entries.sortedByDescending { it.value }
-                                                    .joinToString("  •  ") { "${it.key}: ${it.value}" }
-                                                "Успешна Stalker сесия. Заредени канали: $newCount; категории: $newCategories."
+                                                fetched = data.channels
+                                                categories = data.categories.size
+                                                "Успешна Stalker сесия."
                                             } catch (e: Exception) {
-                                                "Неуспешно зареждане: ${e.localizedMessage ?: "провери Portal URL и MAC адреса"}"
+                                                "Грешка: \${e.localizedMessage ?: "провери URL и MAC адреса"}"
                                             }
                                             runOnUiThread {
-                                                status = result
-                                                loadedChannels = newCount
-                                                loadedCategories = newCategories
-                                                countryGroups = newCountries
-                                                channelItems = fetchedChannels
+                                                channelItems = fetched
+                                                loadedChannels = fetched.size
+                                                loadedCategories = categories
+                                                countryGroups = fetched.groupingBy { it.country }.eachCount().entries
+                                                    .sortedByDescending { it.value }.joinToString("  •  ") { "\${it.key}: \${it.value}" }
+                                                status = "$result Канали: $loadedChannels; категории: $loadedCategories."
                                                 busy = false
+                                                if (fetched.isNotEmpty()) page = "channels"
                                             }
                                         }
-                                    }
-                                ) {
-                                    Box(Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                                        Text(if (busy) "ИЗЧАКАЙ…" else "ПРОВЕРИ ПОРТАЛА", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Cyan)
+                                ) { Text(if (busy) "ИЗЧАКАЙ…" else "СВЪРЖИ И ЗАРЕДИ КАНАЛИТЕ", color = Navy) }
+                            }
+                            "epg" -> {
+                                Surface(color = Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
+                                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("ТВ ПРОГРАМА", color = Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.height(8.dp))
+                                        Text("EPG ще се показва тук, когато бъде заредена програмата от портала.", color = Muted)
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(14.dp))
-                            if (loadedChannels > 0) {
-                                Text("КАНАЛИ: $loadedChannels    •    КАТЕГОРИИ: $loadedCategories", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                if (countryGroups.isNotBlank()) Text(countryGroups, color = Muted, fontSize = 11.sp)
-                                Spacer(Modifier.height(12.dp))
-                                if (playingUrl.isNotBlank()) {
-                                    Text("ВЪЗПРОИЗВЕЖДАНЕ: $playingTitle", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    VideoPlayer(playingUrl)
-                                    Surface(color = Panel, shape = RoundedCornerShape(20.dp),
-                                        modifier = Modifier.clickable { playingUrl = ""; playingTitle = "" }) {
-                                        Text("ЗАТВОРИ ПЛЕЙЪРА", color = Color.White, modifier = Modifier.padding(12.dp))
+                            "favorites" -> {
+                                Surface(color = Panel, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text("Избраните канали ще се показват тук.", color = Muted)
                                     }
-                                    Spacer(Modifier.height(10.dp))
                                 }
-                                Text("СПИСЪК С КАНАЛИ", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                InputBox(channelSearch, { channelSearch = it }, "Търси канал…")
-                                val visibleChannels = channelItems.filter {
-                                    it.name.contains(channelSearch, ignoreCase = true) ||
-                                        it.categoryName.contains(channelSearch, ignoreCase = true) ||
-                                        it.country.contains(channelSearch, ignoreCase = true)
-                                }.take(250)
-                                Text("Показани: ${visibleChannels.size}${if (channelItems.size > 250) " от първите 250" else ""}", color = Muted, fontSize = 11.sp)
-                                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                                    visibleChannels.forEach { channel ->
-                                        Surface(color = Panel, shape = RoundedCornerShape(8.dp),
-                                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable {
-                                                busy = true
-                                                status = "Подготвя се потокът: ${channel.name}"
-                                                thread {
-                                                    val streamResult = try {
-                                                        StalkerClient(portal, mac, model.replace(" ", "")).createStreamUrl(channel)
-                                                    } catch (e: Exception) {
-                                                        "ERROR:${e.localizedMessage ?: "Грешка при създаване на потока"}"
+                            }
+                            else -> {
+                                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Column(Modifier.weight(1.65f).fillMaxHeight()) {
+                                        Surface(color = Color.Black, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
+                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                if (playingUrl.isNotBlank()) {
+                                                    VideoPlayer(playingUrl)
+                                                } else {
+                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                        Text("▶", color = Cyan, fontSize = 48.sp)
+                                                        Text("ТЕЛЕВИЗИОНЕН ЕКРАН", color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                                        Text("Избери канал от списъка", color = Muted, fontSize = 12.sp)
                                                     }
-                                                    runOnUiThread {
-                                                        if (streamResult.startsWith("ERROR:")) {
-                                                            status = streamResult.removePrefix("ERROR:")
-                                                        } else {
-                                                            playingTitle = channel.name
-                                                            playingUrl = streamResult
-                                                            status = "Стартиране на: ${channel.name}"
+                                                }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(if (playingTitle.isBlank()) "Няма избран канал" else playingTitle, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                                Text(status, color = Muted, fontSize = 10.sp, maxLines = 2)
+                                            }
+                                            if (playingUrl.isNotBlank()) {
+                                                OutlinedButton(onClick = { playingUrl = ""; playingTitle = "" }) { Text("ЗАТВОРИ") }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            StatPanel("КАНАЛИ", loadedChannels.toString(), Modifier.weight(1f))
+                                            StatPanel("КАТЕГОРИИ", loadedCategories.toString(), Modifier.weight(1f))
+                                            StatPanel("ПРОФИЛ", model, Modifier.weight(1f))
+                                        }
+                                    }
+                                    Column(Modifier.width(310.dp).fillMaxHeight()) {
+                                        Text("КАНАЛИ", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.height(7.dp))
+                                        InputBox(channelSearch, { channelSearch = it }, "Търси канал…")
+                                        Spacer(Modifier.height(7.dp))
+                                        if (countryGroups.isNotBlank()) {
+                                            Text(countryGroups, color = Muted, fontSize = 9.sp, maxLines = 2)
+                                        }
+                                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                            val visible = channelItems.filter {
+                                                it.name.contains(channelSearch, true) ||
+                                                    it.categoryName.contains(channelSearch, true) ||
+                                                    it.country.contains(channelSearch, true)
+                                            }.take(400)
+                                            if (visible.isEmpty()) {
+                                                Text("Няма заредени канали.\nОтвори Настройки и свържи портала.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+                                            }
+                                            visible.forEachIndexed { index, channel ->
+                                                Surface(
+                                                    color = if (channel.name == playingTitle) PanelLight else Panel,
+                                                    shape = RoundedCornerShape(7.dp),
+                                                    border = if (channel.name == playingTitle) BorderStroke(1.dp, Cyan) else null,
+                                                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable {
+                                                        if (!busy) {
+                                                            busy = true
+                                                            status = "Подготвя се потокът: \${channel.name}"
+                                                            thread {
+                                                                val stream = try {
+                                                                    StalkerClient(portal, mac, model.replace(" ", "")).createStreamUrl(channel)
+                                                                } catch (e: Exception) {
+                                                                    "ERROR:\${e.localizedMessage ?: "Неуспешно създаване на поток"}"
+                                                                }
+                                                                runOnUiThread {
+                                                                    if (stream.startsWith("ERROR:")) status = stream.removePrefix("ERROR:")
+                                                                    else {
+                                                                        playingTitle = channel.name
+                                                                        playingUrl = stream
+                                                                        status = "Възпроизвеждане: \${channel.name}"
+                                                                    }
+                                                                    busy = false
+                                                                }
+                                                            }
                                                         }
-                                                        busy = false
+                                                    }.focusable()
+                                                ) {
+                                                    Row(Modifier.padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        Text(String.format("%03d", index + 1), color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Column(Modifier.weight(1f)) {
+                                                            Text(channel.name, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                            Text(listOf(channel.categoryName, channel.country).filter { it.isNotBlank() }.distinct().joinToString(" • "), color = Muted, fontSize = 9.sp, maxLines = 1)
+                                                        }
+                                                        Text("▶", color = Cyan, fontSize = 10.sp)
                                                     }
-                                                }
-                                            }) {
-                                            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically) {
-                                                Text("▶", color = Cyan, fontSize = 14.sp)
-                                                Spacer(Modifier.width(10.dp))
-                                                Column(Modifier.weight(1f)) {
-                                                    Text(channel.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                                    Text(listOf(channel.categoryName, channel.country).filter { it.isNotBlank() }.distinct().joinToString(" • "),
-                                                        color = Muted, fontSize = 10.sp)
                                                 }
                                             }
                                         }
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(16.dp))
-                            Text("КАТЕГОРИИ", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text("След свързване ще се зареждат категориите и държавите, които порталът предоставя.", color = Muted, fontSize = 12.sp)
-                            Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                InfoCard("TV", "Телевизия")
-                                InfoCard("EPG", "Програма")
-                                InfoCard("★", "Любими")
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Text("Stalker връзка и зареждане на канали са добавени. EPG и пълният TV списък с навигация са следващият етап.", color = Muted, fontSize = 11.sp)
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text("STB EMU PLAYER  •  ANDROID TV READY  •  v0.1.0", color = Muted, fontSize = 10.sp)
                 }
             }
         }
@@ -238,30 +279,46 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NavTile(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(color = if (selected) Cyan else Panel, shape = RoundedCornerShape(8.dp), modifier = Modifier.clickable(onClick = onClick)) {
-        Text(label, color = if (selected) Navy else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
-    }
-}
-@Composable
-private fun InputBox(value: String, onChange: (String) -> Unit, hint: String) {
-    Surface(color = Panel, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.padding(14.dp)) {
-            if (value.isEmpty()) Text(hint, color = Muted, fontSize = 14.sp)
-            BasicTextField(value, onChange, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), modifier = Modifier.fillMaxWidth())
-        }
-    }
-}
-@Composable
-private fun InfoCard(icon: String, label: String) {
-    Surface(color = Panel, shape = RoundedCornerShape(8.dp), modifier = Modifier.width(110.dp)) {
-        Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(icon, color = Cyan, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(label, color = Color.White, fontSize = 11.sp)
+private fun SideNavItem(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        color = if (selected) PanelLight else Color.Transparent,
+        shape = RoundedCornerShape(8.dp),
+        border = if (selected) BorderStroke(1.dp, Cyan) else null,
+        modifier = Modifier.fillMaxWidth().height(44.dp).clickable(onClick = onClick).focusable()
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, color = if (selected) Cyan else Muted, fontSize = 18.sp)
+            Spacer(Modifier.width(12.dp))
+            Text(label, color = if (selected) White else Muted, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
         }
     }
 }
 
+@Composable
+private fun StatPanel(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(color = Panel, shape = RoundedCornerShape(8.dp), modifier = modifier) {
+        Column(Modifier.padding(10.dp)) {
+            Text(label, color = Muted, fontSize = 9.sp)
+            Text(value, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun InputBox(value: String, onChange: (String) -> Unit, hint: String) {
+    Surface(color = Panel, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.padding(12.dp)) {
+            if (value.isEmpty()) Text(hint, color = Muted, fontSize = 12.sp)
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 12.sp),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
 
 @Composable
 private fun VideoPlayer(url: String) {
@@ -277,8 +334,8 @@ private fun VideoPlayer(url: String) {
         onDispose { player.release() }
     }
     AndroidView(
-        factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
+        factory = { ctx -> PlayerView(ctx).apply { player = this@apply.player; useController = true } },
         update = { it.player = player },
-        modifier = Modifier.fillMaxWidth().height(260.dp)
+        modifier = Modifier.fillMaxSize()
     )
 }
