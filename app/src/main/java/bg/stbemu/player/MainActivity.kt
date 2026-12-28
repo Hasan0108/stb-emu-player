@@ -264,6 +264,10 @@ class MainActivity : ComponentActivity() {
                                             Column(Modifier.weight(1f)) {
                                                 Text(if (playingTitle.isBlank()) "Няма избран канал" else playingTitle, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                                 Text(status, color = Muted, fontSize = 10.sp, maxLines = 2)
+                                                if (epgItems.isNotEmpty()) {
+                                                    Text("СЕГА: "+epgItems[0].title, color = Cyan, fontSize = 10.sp, maxLines = 1)
+                                                    if (epgItems.size > 1) Text("СЛЕДВА: "+epgItems[1].title, color = Muted, fontSize = 10.sp, maxLines = 1)
+                                                }
                                             }
                                             if (playingUrl.isNotBlank()) {
                                                 OutlinedButton(onClick = { playingUrl = ""; playingTitle = "" }) { Text("ЗАТВОРИ") }
@@ -284,7 +288,7 @@ class MainActivity : ComponentActivity() {
                                         if (countryGroups.isNotBlank()) {
                                             Text(countryGroups, color = Muted, fontSize = 9.sp, maxLines = 2)
                                         }
-                                        val smartLists = listOf("Всички", "Любими", "Последно гледани", "Български", "Спорт", "Филми", "Детски", "Новини", "Музика")
+                                        val smartLists = listOf("Всички", "Любими", "Последно гледани", "Български", "Спорт", "Филми", "Сериали", "Детски", "Новини", "Музика", "Документални", "Радио", "HD", "4K", "Международни", "Други")
                                         val countryLists = channelItems.map { it.country }.filter { it.isNotBlank() && it != "Други" }.distinct().sorted()
                                         val categoryLists = channelItems.map { it.categoryName }.filter { it.isNotBlank() }.distinct().sorted()
                                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -303,6 +307,13 @@ class MainActivity : ComponentActivity() {
                                                 "Детски" -> channelItems.filter { Regex("kids|children|cartoon|детск|анимац", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
                                                 "Новини" -> channelItems.filter { Regex("news|новини|новинар", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
                                                 "Музика" -> channelItems.filter { Regex("music|музик", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
+                                                "Сериали" -> channelItems.filter { Regex("series|serial|сериал|драма|drama", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
+                                                "Документални" -> channelItems.filter { Regex("document|документ|history|история|nature|природа|discovery|animal|наука", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
+                                                "Радио" -> channelItems.filter { Regex("radio|радио|fm\\b", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.categoryName) }
+                                                "HD" -> channelItems.filter { Regex("(^|[ ._-])hd([ ._-]|$)|1080", RegexOption.IGNORE_CASE).containsMatchIn(it.name) }
+                                                "4K" -> channelItems.filter { Regex("4k|uhd|2160", RegexOption.IGNORE_CASE).containsMatchIn(it.name) }
+                                                "Международни" -> channelItems.filter { it.country != "България" && it.country != "Други" }
+                                                "Други" -> channelItems.filter { it.country == "Други" }
                                                 else -> channelItems.filter { selectedList == "Всички" || it.country == selectedList || it.categoryName == selectedList }
                                             }
                                             val visible = baseList.filter {
@@ -334,6 +345,15 @@ class MainActivity : ComponentActivity() {
                                                                         playingTitle = channel.name
                                                                         playingChannelId = channel.id
                                                                         playingUrl = stream
+                                                                        epgItems = emptyList()
+                                                                        thread {
+                                                                            val programs = try {
+                                                                                val epgClient = StalkerClient(portal, mac, model.replace(" ", ""))
+                                                                                epgClient.loadChannels()
+                                                                                epgClient.loadEpg(channel.id)
+                                                                            } catch (_: Exception) { emptyList() }
+                                                                            runOnUiThread { if (playingChannelId == channel.id) epgItems = programs }
+                                                                        }
                                                                         recentIds = (listOf(channel.id) + recentIds.filterNot { it == channel.id }).take(100)
                                                                         prefs.edit().putString("recent_ids", recentIds.joinToString("|")).apply()
                                                                         fullScreen = true
