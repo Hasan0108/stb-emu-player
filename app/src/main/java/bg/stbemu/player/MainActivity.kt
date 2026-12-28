@@ -26,6 +26,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
 import kotlin.concurrent.thread
 
 private val Navy = Color(0xFF071321)
@@ -55,19 +56,36 @@ class MainActivity : ComponentActivity() {
             var playingUrl by remember { mutableStateOf("") }
             var playingTitle by remember { mutableStateOf("") }
             var fullScreen by remember { mutableStateOf(false) }
+            var videoScaleMode by remember { mutableIntStateOf(1) }
 
             BackHandler(enabled = fullScreen) { fullScreen = false }
 
             MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Navy, surface = Panel)) {
                 if (fullScreen && playingUrl.isNotBlank()) {
                     Box(Modifier.fillMaxSize().background(Color.Black)) {
-                        VideoPlayer(playingUrl)
-                        Surface(
-                            color = Color(0x99000000),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.align(Alignment.TopEnd).padding(18.dp).clickable { fullScreen = false }.focusable()
+                        VideoPlayer(playingUrl, videoScaleMode)
+                        Row(
+                            modifier = Modifier.align(Alignment.TopEnd).padding(18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("✕  ИЗХОД", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
+                            Surface(
+                                color = Color(0x99000000),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.clickable { videoScaleMode = (videoScaleMode + 1) % 3 }.focusable()
+                            ) {
+                                Text(
+                                    when (videoScaleMode) { 0 -> "FIT"; 1 -> "ZOOM"; else -> "STRETCH" },
+                                    color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
+                                )
+                            }
+                            Surface(
+                                color = Color(0x99000000),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.clickable { fullScreen = false }.focusable()
+                            ) {
+                                Text("✕  ИЗХОД", color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
+                            }
                         }
                         Text(playingTitle, color = White, fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomStart).padding(18.dp))
                     }
@@ -200,7 +218,7 @@ class MainActivity : ComponentActivity() {
                                         Surface(color = Color.Black, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
                                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                                 if (playingUrl.isNotBlank()) {
-                                                    VideoPlayer(playingUrl)
+                                                    VideoPlayer(playingUrl, videoScaleMode)
                                                 } else {
                                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                         Text("▶", color = Cyan, fontSize = 48.sp)
@@ -340,7 +358,7 @@ private fun InputBox(value: String, onChange: (String) -> Unit, hint: String) {
 }
 
 @Composable
-private fun VideoPlayer(url: String) {
+private fun VideoPlayer(url: String, scaleMode: Int) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val player = remember(url) {
         ExoPlayer.Builder(context).build().apply {
@@ -354,8 +372,23 @@ private fun VideoPlayer(url: String) {
     }
     val activePlayer = player
     AndroidView(
-        factory = { ctx -> PlayerView(ctx).apply { this.player = activePlayer; useController = true } },
-        update = { it.player = player },
+        factory = { ctx -> PlayerView(ctx).apply {
+            this.player = activePlayer
+            useController = true
+            resizeMode = when (scaleMode) {
+                0 -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                else -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            }
+        } },
+        update = {
+            it.player = player
+            it.resizeMode = when (scaleMode) {
+                0 -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                else -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            }
+        },
         modifier = Modifier.fillMaxSize()
     )
 }
