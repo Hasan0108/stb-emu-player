@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick = {
                                         saveCurrentProfile()
-                                        val next = PortalProfile(UUID.randomUUID().toString(), "Портал " + (portalProfiles.size + 1), "", "00:1A:79:00:00:00", model)
+                                        val next = PortalProfile(UUID.randomUUID().toString(), (portalProfiles.size + 1).toString(), "", "00:1A:79:00:00:00", model)
                                         portalProfiles = portalProfiles + next
                                         writePortalProfiles(prefs, portalProfiles)
                                         selectProfile(next)
@@ -185,6 +185,15 @@ class MainActivity : ComponentActivity() {
                                         selectProfile(portalProfiles.first())
                                     }) { Text("ИЗТРИЙ ИЗБРАНИЯ") }
                                 }
+                                Spacer(Modifier.height(8.dp))
+                                Button(
+                                    onClick = {
+                                        saveCurrentProfile()
+                                        status = "Профилът " + profileName + " е запазен."
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Cyan)
+                                ) { Text("ЗАПАЗИ НАСТРОЙКИТЕ", color = Navy, fontWeight = FontWeight.Bold) }
                                 Spacer(Modifier.height(8.dp))
                                 Text("ПОРТАЛ И УСТРОЙСТВО", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(12.dp))
@@ -209,13 +218,6 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         Spacer(Modifier.height(10.dp))
-                                        Button(
-                                            onClick = {
-                                                saveCurrentProfile()
-                                                status = "Профилът " + profileName + " е запазен."
-                                            },
-                                            colors = ButtonDefaults.buttonColors(containerColor = Cyan)
-                                        ) { Text("ЗАПАЗИ НАСТРОЙКИТЕ", color = Navy) }
                                     }
                                 }
                                 Spacer(Modifier.height(12.dp))
