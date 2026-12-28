@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
             var loadedChannels by remember { mutableIntStateOf(0) }
             var loadedCategories by remember { mutableIntStateOf(0) }
             var countryGroups by remember { mutableStateOf("") }
+            var channelItems by remember { mutableStateOf(emptyList<StalkerChannel>()) }
+            var channelSearch by remember { mutableStateOf("") }
             MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Navy, surface = Panel)) {
                 Column(Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -149,6 +151,32 @@ class MainActivity : ComponentActivity() {
                             if (loadedChannels > 0) {
                                 Text("КАНАЛИ: $loadedChannels    •    КАТЕГОРИИ: $loadedCategories", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 if (countryGroups.isNotBlank()) Text(countryGroups, color = Muted, fontSize = 11.sp)
+                                Spacer(Modifier.height(12.dp))
+                                Text("СПИСЪК С КАНАЛИ", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                InputBox(channelSearch, { channelSearch = it }, "Търси канал…")
+                                val visibleChannels = channelItems.filter {
+                                    it.name.contains(channelSearch, ignoreCase = true) ||
+                                        it.categoryName.contains(channelSearch, ignoreCase = true) ||
+                                        it.country.contains(channelSearch, ignoreCase = true)
+                                }.take(250)
+                                Text("Показани: ${visibleChannels.size}${if (channelItems.size > 250) " от първите 250" else ""}", color = Muted, fontSize = 11.sp)
+                                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                                    visibleChannels.forEach { channel ->
+                                        Surface(color = Panel, shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically) {
+                                                Text("▶", color = Cyan, fontSize = 14.sp)
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(channel.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                                    Text(listOf(channel.categoryName, channel.country).filter { it.isNotBlank() }.distinct().joinToString(" • "),
+                                                        color = Muted, fontSize = 10.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                             Spacer(Modifier.height(16.dp))
                             Text("КАТЕГОРИИ", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
