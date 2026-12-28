@@ -91,6 +91,9 @@ class MainActivity : ComponentActivity() {
                             Text("MAC ADDRESS", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             InputBox(mac, { mac = it.uppercase() }, "00:1A:79:XX:XX:XX")
                             Spacer(Modifier.height(16.dp))
+                            Surface(color = Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Text(status, color = Color.White, modifier = Modifier.padding(14.dp), fontSize = 13.sp)
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Surface(
                                     color = Panel,
@@ -141,9 +144,6 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             Spacer(Modifier.height(14.dp))
-                            Surface(color = Panel, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                Text(status, color = Color.White, modifier = Modifier.padding(14.dp), fontSize = 13.sp)
-                            }
                             if (loadedChannels > 0) {
                                 Text("КАНАЛИ: $loadedChannels    •    КАТЕГОРИИ: $loadedCategories", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 if (countryGroups.isNotBlank()) Text(countryGroups, color = Muted, fontSize = 11.sp)
