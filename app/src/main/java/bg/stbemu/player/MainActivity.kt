@@ -18,6 +18,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
@@ -45,6 +49,8 @@ class MainActivity : ComponentActivity() {
             var countryGroups by remember { mutableStateOf("") }
             var channelItems by remember { mutableStateOf(emptyList<StalkerChannel>()) }
             var channelSearch by remember { mutableStateOf("") }
+            var playingUrl by remember { mutableStateOf("") }
+            var playingTitle by remember { mutableStateOf("") }
             MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Navy, surface = Panel)) {
                 Column(Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(22.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -155,6 +161,15 @@ class MainActivity : ComponentActivity() {
                                 Text("КАНАЛИ: $loadedChannels    •    КАТЕГОРИИ: $loadedCategories", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 if (countryGroups.isNotBlank()) Text(countryGroups, color = Muted, fontSize = 11.sp)
                                 Spacer(Modifier.height(12.dp))
+                                if (playingUrl.isNotBlank()) {
+                                    Text("ВЪЗПРОИЗВЕЖДАНЕ: $playingTitle", color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    VideoPlayer(playingUrl)
+                                    Surface(color = Panel, shape = RoundedCornerShape(20.dp),
+                                        modifier = Modifier.clickable { playingUrl = ""; playingTitle = "" }) {
+                                        Text("ЗАТВОРИ ПЛЕЙЪРА", color = Color.White, modifier = Modifier.padding(12.dp))
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                }
                                 Text("СПИСЪК С КАНАЛИ", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 InputBox(channelSearch, { channelSearch = it }, "Търси канал…")
                                 val visibleChannels = channelItems.filter {
@@ -166,7 +181,27 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                                     visibleChannels.forEach { channel ->
                                         Surface(color = Panel, shape = RoundedCornerShape(8.dp),
-                                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable {
+                                                busy = true
+                                                status = "Подготвя се потокът: ${channel.name}"
+                                                thread {
+                                                    val streamResult = try {
+                                                        StalkerClient(portal, mac, model.replace(" ", "")).createStreamUrl(channel)
+                                                    } catch (e: Exception) {
+                                                        "ERROR:${e.localizedMessage ?: "Грешка при създаване на потока"}"
+                                                    }
+                                                    runOnUiThread {
+                                                        if (streamResult.startsWith("ERROR:")) {
+                                                            status = streamResult.removePrefix("ERROR:")
+                                                        } else {
+                                                            playingTitle = channel.name
+                                                            playingUrl = streamResult
+                                                            status = "Стартиране на: ${channel.name}"
+                                                        }
+                                                        busy = false
+                                                    }
+                                                }
+                                            }) {
                                             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
                                                 Text("▶", color = Cyan, fontSize = 14.sp)
@@ -225,4 +260,25 @@ private fun InfoCard(icon: String, label: String) {
             Text(label, color = Color.White, fontSize = 11.sp)
         }
     }
+}
+
+
+@Composable
+private fun VideoPlayer(url: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    AndroidView(
+        factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
+        update = { it.player = player },
+        modifier = Modifier.fillMaxWidth().height(260.dp)
+    )
 }
